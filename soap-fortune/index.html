@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>しゃぼん占い — harugame のおもちゃ箱</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 20px 64px;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: linear-gradient(180deg, #fff5f7 0%, #f3f7ff 100%);
+    color: #33313d; min-height: 100vh;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: linear-gradient(180deg, #241d26 0%, #1a2030 100%); color: #eeeaf2; }
+    .card { background: rgba(255,255,255,.06) !important; }
+    .sub { color: #b9b3c6 !important; }
+  }
+  main { max-width: 560px; margin: 0 auto; text-align: center; }
+  h1 { font-size: 1.7rem; margin: 0 0 8px; }
+  .sub { color: #7a748c; margin: 0 0 28px; line-height: 1.7; }
+  .card {
+    background: #fff; border-radius: 24px; padding: 28px 24px 32px;
+    box-shadow: 0 6px 24px rgba(120, 90, 140, .10);
+  }
+  .stage { position: relative; height: 210px; margin: 8px 0 4px; overflow: hidden; }
+  .soap {
+    position: absolute; left: 50%; bottom: 12px; width: 150px; height: 96px;
+    margin-left: -75px; border-radius: 28px;
+    background: linear-gradient(160deg, #ffd3e0 0%, #ff9ebb 55%, #ff8fb0 100%);
+    box-shadow: 0 10px 24px rgba(255, 143, 176, .45), inset 0 -6px 0 rgba(190, 60, 100, .18);
+    cursor: pointer; transition: transform .15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .soap:hover { transform: translateY(-3px) scale(1.02); }
+  .soap.shake { animation: wobble .6s ease; }
+  @keyframes wobble {
+    0%, 100% { transform: rotate(0deg); }
+    20% { transform: rotate(-7deg) translateY(-6px); }
+    40% { transform: rotate(6deg) translateY(-10px); }
+    60% { transform: rotate(-4deg) translateY(-4px); }
+    80% { transform: rotate(3deg); }
+  }
+  .soap .eye {
+    position: absolute; top: 34px; width: 10px; height: 14px;
+    background: #4a2b36; border-radius: 50%;
+  }
+  .soap .eye.l { left: 46px; }
+  .soap .eye.r { right: 46px; }
+  .soap .mouth {
+    position: absolute; left: 50%; top: 52px; width: 34px; height: 16px;
+    margin-left: -17px; border-bottom: 4px solid #4a2b36; border-radius: 0 0 20px 20px;
+  }
+  .soap .suds {
+    position: absolute; top: -14px; right: 6px; width: 44px; height: 44px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.95), rgba(255,255,255,.15) 60%, rgba(190,220,255,.35));
+    border: 1px solid rgba(255,255,255,.7);
+  }
+  .bubble {
+    position: absolute; bottom: 0; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.95), rgba(255,255,255,.12) 60%, rgba(190,220,255,.35));
+    border: 1px solid rgba(255,255,255,.65);
+    opacity: 0; pointer-events: none;
+  }
+  .bubble.rise { animation: rise 1.6s ease-out forwards; }
+  @keyframes rise {
+    0% { opacity: 0; transform: translateY(0) scale(.6); }
+    20% { opacity: .95; }
+    100% { opacity: 0; transform: translateY(-190px) scale(1.15); }
+  }
+  .hint { color: #9a94ab; font-size: .9rem; margin: 0 0 8px; }
+  .result { display: none; margin-top: 18px; }
+  .result.show { display: block; animation: pop .45s ease; }
+  @keyframes pop {
+    0% { opacity: 0; transform: scale(.85) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .fortune {
+    font-size: 2.6rem; font-weight: 800; letter-spacing: .08em; margin: 4px 0 2px;
+  }
+  .fortune.big { color: #e0447c; }
+  .fortune.good { color: #d97a9e; }
+  .fortune.mid { color: #7a7fd0; }
+  .fortune.bad { color: #8a8fa3; }
+  .msg { font-size: 1.02rem; line-height: 1.8; margin: 10px 0 14px; }
+  .lucky {
+    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+    font-size: .9rem; color: #7a748c; margin-bottom: 18px;
+  }
+  .lucky span { background: #fff0f4; border-radius: 999px; padding: 6px 14px; }
+  @media (prefers-color-scheme: dark) {
+    .lucky span { background: rgba(255,255,255,.08); color: #b9b3c6; }
+  }
+  button {
+    font-family: inherit; font-size: 1rem; font-weight: 700;
+    border: none; border-radius: 999px; padding: 12px 28px; cursor: pointer;
+    background: #ff8fb0; color: #fff;
+    box-shadow: 0 6px 16px rgba(255, 143, 176, .4);
+    transition: transform .12s ease;
+  }
+  button:hover { transform: translateY(-2px); }
+  button:active { transform: translateY(0); }
+  .count { margin-top: 20px; color: #9a94ab; font-size: .85rem; }
+  .back { display: inline-block; margin-top: 28px; color: #9a94ab; font-size: .9rem; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🫧 しゃぼん占い</h1>
+  <p class="sub">石鹸をタップして、今日の運勢を占おう。<br>泡が弾けたら結果が出るよ。</p>
+
+  <div class="card">
+    <div class="stage" id="stage">
+      <div class="soap" id="soap" role="button" tabindex="0" aria-label="石鹸をタップして占う">
+        <div class="suds"></div>
+        <div class="eye l"></div>
+        <div class="eye r"></div>
+        <div class="mouth"></div>
+      </div>
+    </div>
+    <p class="hint" id="hint">石鹸をタップしてね</p>
+
+    <div class="result" id="result">
+      <div class="fortune" id="fortune"></div>
+      <p class="msg" id="msg"></p>
+      <div class="lucky">
+        <span id="luckyColor"></span>
+        <span id="luckyItem"></span>
+      </div>
+      <button id="again" type="button">もう一度占う</button>
+    </div>
+
+    <p class="count" id="count"></p>
+  </div>
+
+  <a class="back" href="../">← おもちゃ箱にもどる</a>
+</main>
+
+<script>
+(function () {
+  var FORTUNES = [
+    { name: "大吉", cls: "big", weight: 15, msg: "泡みたいに軽やかな一日。狙ってたことがふわりと決まるかも。調子に乗って進んじゃおう。", color: "ピンク", item: "金色のしゃぼん" },
+    { name: "中吉", cls: "good", weight: 25, msg: "いい風が吹いてるよ。気になってたことに手を出すのにちょうどいいタイミング。", color: "ミントグリーン", item: "入浴剤" },
+    { name: "小吉", cls: "good", weight: 25, msg: "小さなラッキーがちょこちょこ来る日。見逃さないように、まわりをよく見てみて。", color: "スカイブルー", item: "ハンドタオル" },
+    { name: "吉", cls: "mid", weight: 20, msg: "まずまずの一日。無理せずマイペースでいけば、終わるころにはいい感じになってるよ。", color: "ラベンダー", item: "ハンドクリーム" },
+    { name: "末吉", cls: "mid", weight: 10, msg: "ゆっくり運が育つ日。焦らず丁寧にやれば、夕方には報われるかも。", color: "クリームイエロー", item: "ミルクティー" },
+    { name: "凶", cls: "bad", weight: 5, msg: "今日は泡が少ししぼみ気味。でも大丈夫、石鹸はいつでも泡立て直せるよ。早めに休んでリセット。", color: "グレー", item: "あたたかいお風呂" }
+  ];
+
+  var soap = document.getElementById("soap");
+  var stage = document.getElementById("stage");
+  var hint = document.getElementById("hint");
+  var result = document.getElementById("result");
+  var fortuneEl = document.getElementById("fortune");
+  var msgEl = document.getElementById("msg");
+  var colorEl = document.getElementById("luckyColor");
+  var itemEl = document.getElementById("luckyItem");
+  var countEl = document.getElementById("count");
+  var againBtn = document.getElementById("again");
+  var drawing = false;
+
+  function todayKey() {
+    var d = new Date();
+    return "soap-fortune-" + d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+
+  function loadCount() {
+    try {
+      var raw = localStorage.getItem(todayKey());
+      return raw ? parseInt(raw, 10) || 0 : 0;
+    } catch (e) { return 0; }
+  }
+
+  function saveCount(n) {
+    try { localStorage.setItem(todayKey(), String(n)); } catch (e) {}
+  }
+
+  function updateCount() {
+    var n = loadCount();
+    countEl.textContent = n > 0 ? "今日は " + n + " 回占ったよ" : "";
+  }
+
+  function pick() {
+    var total = 0, i;
+    for (i = 0; i < FORTUNES.length; i++) total += FORTUNES[i].weight;
+    var r = Math.random() * total;
+    for (i = 0; i < FORTUNES.length; i++) {
+      r -= FORTUNES[i].weight;
+      if (r <= 0) return FORTUNES[i];
+    }
+    return FORTUNES[0];
+  }
+
+  function spawnBubbles() {
+    for (var i = 0; i < 10; i++) {
+      (function (i) {
+        var b = document.createElement("div");
+        b.className = "bubble";
+        var size = 14 + Math.random() * 26;
+        b.style.width = size + "px";
+        b.style.height = size + "px";
+        b.style.left = (30 + Math.random() * 70) + "%";
+        b.style.animationDelay = (i * 0.09) + "s";
+        stage.appendChild(b);
+        requestAnimationFrame(function () { b.classList.add("rise"); });
+        setTimeout(function () { b.remove(); }, 2200);
+      })(i);
+    }
+  }
+
+  function draw() {
+    if (drawing) return;
+    drawing = true;
+    result.classList.remove("show");
+    hint.textContent = "しゃぼんが泡立ってるよ…";
+    soap.classList.remove("shake");
+    void soap.offsetWidth;
+    soap.classList.add("shake");
+    spawnBubbles();
+    setTimeout(function () {
+      var f = pick();
+      fortuneEl.textContent = f.name;
+      fortuneEl.className = "fortune " + f.cls;
+      msgEl.textContent = f.msg;
+      colorEl.textContent = "ラッキーカラー：" + f.color;
+      itemEl.textContent = "ラッキーアイテム：" + f.item;
+      result.classList.add("show");
+      hint.textContent = "結果が出たよ";
+      saveCount(loadCount() + 1);
+      updateCount();
+      drawing = false;
+    }, 700);
+  }
+
+  soap.addEventListener("click", draw);
+  soap.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); draw(); }
+  });
+  againBtn.addEventListener("click", draw);
+
+  updateCount();
+})();
+</script>
+</body>
+</html>
