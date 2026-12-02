@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>しゃぼんポップ — harugame のおもちゃ箱</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; min-height: 100vh; overflow: hidden;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: linear-gradient(180deg, #fff5f7 0%, #dff3ff 100%);
+    color: #33313d; user-select: none; touch-action: manipulation;
+  }
+  header { text-align: center; padding: 18px 12px 4px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  p { margin: 0; color: #7a748c; font-size: .9rem; }
+  #hud {
+    display: flex; justify-content: center; gap: 12px; margin: 14px auto 0;
+    font-weight: 700; font-size: 1rem; flex-wrap: wrap;
+  }
+  #hud span { background: #fff; border-radius: 999px; padding: 6px 14px; box-shadow: 0 3px 10px rgba(120,90,140,.12); }
+  #field { position: fixed; inset: 0; }
+  .bubble {
+    position: absolute; border-radius: 50%; cursor: pointer;
+    background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.95) 0 8%, rgba(255,214,231,.85) 18%, rgba(178,223,255,.75) 62%, rgba(255,255,255,.45) 100%);
+    border: 2px solid rgba(255,255,255,.9);
+    box-shadow: inset 0 0 18px rgba(255,255,255,.8), 0 4px 14px rgba(120,90,140,.18);
+    animation: wobble 1.6s ease-in-out infinite alternate;
+  }
+  .bubble.gold {
+    background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.95) 0 8%, rgba(255,229,150,.9) 22%, rgba(255,190,80,.8) 62%, rgba(255,255,255,.5) 100%);
+  }
+  @keyframes wobble { from { transform: translateY(-4px) scale(1); } to { transform: translateY(4px) scale(1.03); } }
+  .pop { animation: pop .18s ease-out forwards !important; }
+  @keyframes pop { to { transform: scale(1.7); opacity: 0; } }
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.55); backdrop-filter: blur(3px); z-index: 10; text-align: center; padding: 20px;
+  }
+  .panel { background: #fff; border-radius: 24px; padding: 28px 30px; box-shadow: 0 10px 32px rgba(120,90,140,.18); max-width: 340px; }
+  .panel h2 { margin: 0 0 8px; font-size: 1.3rem; }
+  .panel p { margin: 0 0 18px; line-height: 1.7; }
+  button {
+    font: inherit; font-weight: 700; border: none; cursor: pointer;
+    background: #ff8fb0; color: #fff; border-radius: 999px; padding: 12px 28px; font-size: 1rem;
+    box-shadow: 0 4px 14px rgba(255,143,176,.45);
+  }
+  button:active { transform: scale(.96); }
+  .back { display: block; margin-top: 16px; color: #c25e7e; font-size: .9rem; text-decoration: none; }
+</style>
+</head>
+<body>
+<div id="field"></div>
+<header>
+  <h1>🫧 しゃぼんポップ</h1>
+  <p>30秒でしゃぼんをたくさん割ろう！金色はボーナス</p>
+</header>
+<div id="hud">
+  <span>⏱ <b id="time">30</b>秒</span>
+  <span>⭐ <b id="score">0</b></span>
+  <span>🏆 ベスト <b id="best">0</b></span>
+</div>
+
+<div id="overlay">
+  <div class="panel">
+    <h2 id="ovTitle">しゃぼんポップ</h2>
+    <p id="ovText">浮かんでくるしゃぼんをタップで割るだけ。<br>金色のしゃぼんは5点！</p>
+    <button id="startBtn">はじめる</button>
+    <a class="back" href="../">← おもちゃ箱トップへ戻る</a>
+  </div>
+</div>
+
+<script>
+const field = document.getElementById('field');
+const timeEl = document.getElementById('time');
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const overlay = document.getElementById('overlay');
+const ovTitle = document.getElementById('ovTitle');
+const ovText = document.getElementById('ovText');
+const startBtn = document.getElementById('startBtn');
+
+let score = 0, timeLeft = 30, timer = null, spawner = null, playing = false;
+let best = +(localStorage.getItem('bubble-pop-best') || 0);
+bestEl.textContent = best;
+
+function spawn() {
+  if (!playing) return;
+  const b = document.createElement('div');
+  const size = 44 + Math.random() * 56;
+  const gold = Math.random() < 0.15;
+  b.className = 'bubble' + (gold ? ' gold' : '');
+  b.style.width = b.style.height = size + 'px';
+  b.style.left = (Math.random() * (window.innerWidth - size)) + 'px';
+  b.style.top = (120 + Math.random() * (window.innerHeight - 120 - size)) + 'px';
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!playing || b.classList.contains('pop')) return;
+    score += gold ? 5 : 1;
+    scoreEl.textContent = score;
+    b.classList.add('pop');
+    setTimeout(() => b.remove(), 180);
+  });
+  field.appendChild(b);
+  setTimeout(() => { if (b.parentNode && !b.classList.contains('pop')) b.remove(); }, 2200);
+}
+
+function start() {
+  score = 0; timeLeft = 30;
+  scoreEl.textContent = 0; timeEl.textContent = 30;
+  field.innerHTML = '';
+  overlay.style.display = 'none';
+  playing = true;
+  spawner = setInterval(spawn, 450);
+  timer = setInterval(() => {
+    timeLeft--;
+    timeEl.textContent = timeLeft;
+    if (timeLeft <= 0) end();
+  }, 1000);
+}
+
+function end() {
+  playing = false;
+  clearInterval(timer); clearInterval(spawner);
+  field.innerHTML = '';
+  const isBest = score > best;
+  if (isBest) { best = score; localStorage.setItem('bubble-pop-best', best); bestEl.textContent = best; }
+  ovTitle.textContent = isBest ? '🎉 新記録！' : 'おつかれさま！';
+  ovText.innerHTML = 'スコア：<b>' + score + '</b>点<br>ベスト：' + best + '点' + (isBest ? '<br>すごい！泡の達人だね🫧' : '');
+  startBtn.textContent = 'もう一回';
+  overlay.style.display = 'flex';
+}
+
+startBtn.addEventListener('click', start);
+</script>
+</body>
+</html>
