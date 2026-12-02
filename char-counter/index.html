@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文字数カウンター — harugame のおもちゃ箱</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 20px 64px;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: linear-gradient(180deg, #fff5f7 0%, #f3f7ff 100%);
+    color: #33313d; min-height: 100vh;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: linear-gradient(180deg, #241d26 0%, #1a2030 100%); color: #eeeaf2; }
+    .panel { background: rgba(255,255,255,.06) !important; }
+    textarea { background: rgba(255,255,255,.08) !important; color: #eeeaf2 !important; }
+    .num-label, .note { color: #b9b3c6 !important; }
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 1.7rem; margin: 0 0 8px; }
+  .sub { color: #7a748c; margin: 0 0 24px; line-height: 1.7; }
+  .panel {
+    background: #fff; border-radius: 20px; padding: 22px 24px;
+    box-shadow: 0 6px 24px rgba(120, 90, 140, .10);
+  }
+  textarea {
+    width: 100%; min-height: 180px; resize: vertical;
+    border: 2px solid #f0dbe4; border-radius: 14px; padding: 14px 16px;
+    font: inherit; font-size: 1rem; line-height: 1.8; color: #33313d;
+    background: #fffafd; outline: none;
+  }
+  textarea:focus { border-color: #f2a9c4; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 12px; margin-top: 18px;
+  }
+  .stat { background: #fdf3f7; border-radius: 14px; padding: 12px 10px; text-align: center; }
+  @media (prefers-color-scheme: dark) { .stat { background: rgba(255,255,255,.07); } }
+  .num { font-size: 1.5rem; font-weight: 700; color: #c14d7d; }
+  .num-label { font-size: .78rem; color: #7a748c; margin-top: 2px; }
+  .buttons { display: flex; gap: 10px; margin-top: 16px; }
+  button {
+    font: inherit; font-weight: 700; cursor: pointer;
+    border: none; border-radius: 999px; padding: 10px 22px;
+    background: #ffd9e4; color: #a13a5e;
+    transition: transform .12s ease, background .12s ease;
+  }
+  button:hover { transform: translateY(-1px); background: #ffc9da; }
+  button.ghost { background: #e3e6f0; color: #6a7086; }
+  button.ghost:hover { background: #d6dae8; }
+  .note { color: #9a94ab; font-size: .85rem; line-height: 1.7; margin-top: 16px; }
+  .back { display: inline-block; margin-top: 28px; color: #a13a5e; text-decoration: none; font-weight: 700; }
+  footer { margin-top: 40px; color: #9a94ab; font-size: .85rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>📝 文字数カウンター</h1>
+  <p class="sub">テキストを貼るだけで、その場で文字数を数える小さなツール。入力した内容はどこにも送られません。</p>
+
+  <div class="panel">
+    <textarea id="input" placeholder="ここにテキストを入力・貼り付け…"></textarea>
+
+    <div class="grid">
+      <div class="stat"><div class="num" id="countAll">0</div><div class="num-label">文字数</div></div>
+      <div class="stat"><div class="num" id="countNoSpace">0</div><div class="num-label">空白・改行なし</div></div>
+      <div class="stat"><div class="num" id="countLines">0</div><div class="num-label">行数</div></div>
+      <div class="stat"><div class="num" id="countGenko">0</div><div class="num-label">原稿用紙（400字）</div></div>
+      <div class="stat"><div class="num" id="countBytes">0</div><div class="num-label">バイト数（UTF-8）</div></div>
+    </div>
+
+    <div class="buttons">
+      <button id="copyBtn" type="button">コピーする</button>
+      <button id="clearBtn" type="button" class="ghost">全消し</button>
+    </div>
+
+    <p class="note">絵文字は1文字として数えます。原稿用紙は400字詰め換算（小数第1位まで）。</p>
+  </div>
+
+  <a class="back" href="../">← おもちゃ箱トップへ</a>
+  <footer>hosted on GitHub Pages — harugameseimen.github.io</footer>
+</main>
+
+<script>
+  const input = document.getElementById('input');
+  const el = id => document.getElementById(id);
+  const encoder = new TextEncoder();
+
+  function update() {
+    const text = input.value;
+    const chars = [...text];
+    const noSpace = [...text.replace(/[\s　]/g, '')].length;
+    const lines = text === '' ? 0 : text.split('\n').length;
+    el('countAll').textContent = chars.length.toLocaleString();
+    el('countNoSpace').textContent = noSpace.toLocaleString();
+    el('countLines').textContent = lines.toLocaleString();
+    el('countGenko').textContent = chars.length === 0 ? '0' : (chars.length / 400).toFixed(1);
+    el('countBytes').textContent = encoder.encode(text).length.toLocaleString();
+  }
+
+  input.addEventListener('input', update);
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
+  document.getElementById('copyBtn').addEventListener('click', async () => {
+    if (input.value === '') return;
+    try {
+      await navigator.clipboard.writeText(input.value);
+      const btn = document.getElementById('copyBtn');
+      const original = btn.textContent;
+      btn.textContent = 'コピーしたよ ✓';
+      setTimeout(() => { btn.textContent = original; }, 1200);
+    } catch (e) {
+      input.select();
+      document.execCommand('copy');
+    }
+  });
+  update();
+</script>
+</body>
+</html>
