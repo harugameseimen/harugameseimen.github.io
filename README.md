@@ -6,6 +6,7 @@ GitHub Pages で公開する小さな実験・おもちゃ置き場。
 - `index.html` — トップ（おもちゃ一覧）
 - `altare-test/` — Altare「harugame-1」の公開テストページ移転版
 - `bubble-pop/` — しゃぼんポップ（30秒しゃぼん割りミニゲーム）
+- `memory-match/` — あわあわ神経衰弱（カードめくりミニゲーム）
 
 新しいおもちゃはフォルダを切って `index.html` を置き、トップのカードに追加する。
 

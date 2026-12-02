@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>あわあわ神経衰弱 — harugame のおもちゃ箱</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 32px 16px 48px;
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: linear-gradient(180deg, #fff5f7 0%, #eef4ff 100%);
+    color: #33313d; min-height: 100vh; text-align: center;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: linear-gradient(180deg, #241d26 0%, #1a2030 100%); color: #eeeaf2; }
+    .card { background: rgba(255,255,255,.10) !important; }
+  }
+  main { max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  p.sub { color: #7a748c; margin: 0 0 16px; font-size: .95rem; }
+  .stats { display: flex; gap: 10px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .stat { background: #fff; border-radius: 14px; padding: 8px 16px; box-shadow: 0 3px 12px rgba(120,90,140,.10); font-size: .95rem; }
+  .stat b { font-size: 1.1rem; }
+  .board {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    max-width: 420px; margin: 0 auto;
+  }
+  .card {
+    aspect-ratio: 1; border: none; border-radius: 16px; cursor: pointer;
+    font-size: 2rem; background: #ffd9e4; color: transparent;
+    box-shadow: 0 4px 12px rgba(120,90,140,.12);
+    transition: transform .15s ease, background .2s ease;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: manipulation;
+  }
+  .card:active { transform: scale(.94); }
+  .card.flipped, .card.matched { background: #fff; color: inherit; }
+  .card.matched { background: #d9f7e8; box-shadow: 0 4px 12px rgba(60,160,110,.18); }
+  .card:disabled { cursor: default; }
+  button.restart {
+    margin-top: 20px; padding: 12px 28px; border: none; border-radius: 999px;
+    background: #ff8fb0; color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(255,143,176,.4);
+  }
+  button.restart:active { transform: scale(.97); }
+  #msg { min-height: 1.6em; font-weight: 700; margin-top: 14px; color: #c25e7e; }
+  a.back { display: inline-block; margin-top: 24px; color: #c25e7e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>🫧 あわあわ神経衰弱</h1>
+  <p class="sub">カードをめくって同じ絵をそろえよう。8組ぜんぶ見つけたらクリア！</p>
+  <div class="stats">
+    <div class="stat">⏱ <b id="time">0:00</b></div>
+    <div class="stat">👆 <b id="moves">0</b> 手</div>
+    <div class="stat">🏆 ベスト <b id="best">—</b></div>
+  </div>
+  <div class="board" id="board"></div>
+  <div id="msg"></div>
+  <button class="restart" id="restart">もう一度あそぶ</button>
+  <br><a class="back" href="../">← おもちゃ箱トップへ戻る</a>
+</main>
+<script>
+(function () {
+  var ICONS = ['🧼','🐱','🫧','⭐','💗','🌙','🐟','🍒'];
+  var board = document.getElementById('board');
+  var timeEl = document.getElementById('time');
+  var movesEl = document.getElementById('moves');
+  var bestEl = document.getElementById('best');
+  var msgEl = document.getElementById('msg');
+  var first = null, lock = false, moves = 0, matched = 0;
+  var seconds = 0, timer = null, started = false;
+
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function loadBest() {
+    try {
+      var b = JSON.parse(localStorage.getItem('harugame-memory-best') || 'null');
+      bestEl.textContent = b ? fmt(b.seconds) + '・' + b.moves + '手' : '—';
+    } catch (e) { bestEl.textContent = '—'; }
+  }
+  function saveBest() {
+    try {
+      var b = JSON.parse(localStorage.getItem('harugame-memory-best') || 'null');
+      if (!b || seconds < b.seconds || (seconds === b.seconds && moves < b.moves)) {
+        localStorage.setItem('harugame-memory-best', JSON.stringify({ seconds: seconds, moves: moves }));
+        loadBest();
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function tick() { seconds++; timeEl.textContent = fmt(seconds); }
+  function startTimer() {
+    if (started) return;
+    started = true;
+    timer = setInterval(tick, 1000);
+  }
+  function build() {
+    var deck = ICONS.concat(ICONS).sort(function () { return Math.random() - 0.5; });
+    board.innerHTML = '';
+    first = null; lock = false; moves = 0; matched = 0; seconds = 0; started = false;
+    clearInterval(timer);
+    timeEl.textContent = '0:00'; movesEl.textContent = '0'; msgEl.textContent = '';
+    deck.forEach(function (icon) {
+      var btn = document.createElement('button');
+      btn.className = 'card';
+      btn.textContent = icon;
+      btn.dataset.icon = icon;
+      btn.setAttribute('aria-label', 'カード');
+      btn.addEventListener('click', function () { flip(btn); });
+      board.appendChild(btn);
+    });
+    loadBest();
+  }
+  function flip(btn) {
+    if (lock || btn.classList.contains('flipped') || btn.classList.contains('matched')) return;
+    startTimer();
+    btn.classList.add('flipped');
+    if (!first) { first = btn; return; }
+    moves++;
+    movesEl.textContent = moves;
+    if (first.dataset.icon === btn.dataset.icon) {
+      first.classList.add('matched');
+      btn.classList.add('matched');
+      first.disabled = true; btn.disabled = true;
+      first = null; matched++;
+      if (matched === ICONS.length) {
+        clearInterval(timer);
+        var isBest = saveBest();
+        msgEl.textContent = '🎉 クリア！ ' + fmt(seconds) + '・' + moves + '手' + (isBest ? ' — ベスト更新！' : '');
+      }
+    } else {
+      lock = true;
+      var a = first, b = btn;
+      first = null;
+      setTimeout(function () { a.classList.remove('flipped'); b.classList.remove('flipped'); lock = false; }, 800);
+    }
+  }
+  document.getElementById('restart').addEventListener('click', build);
+  build();
+})();
+</script>
+</body>
+</html>
