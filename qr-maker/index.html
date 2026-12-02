@@ -16,7 +16,7 @@
   @media (prefers-color-scheme: dark) {
     body { background: linear-gradient(180deg, #241d26 0%, #1a2030 100%); color: #eeeaf2; }
     .panel { background: rgba(255,255,255,.06) !important; }
-    textarea, select { background: rgba(255,255,255,.08) !important; color: #eeeaf2 !important; }
+    textarea, select, input[type="number"] { background: rgba(255,255,255,.08) !important; color: #eeeaf2 !important; }
     .sub, .note, label span { color: #b9b3c6 !important; }
   }
   main { max-width: 680px; margin: 0 auto; }
@@ -43,6 +43,13 @@
     background: #fffafd; color: #33313d; outline: none;
   }
   input[type="range"] { width: 100%; margin-top: 10px; accent-color: #e2608f; }
+  .row { display: flex !important; gap: 10px; align-items: center; }
+  .row input[type="range"] { flex: 1; margin-top: 6px; }
+  input[type="number"] {
+    width: 96px; font: inherit; font-size: .95rem; margin-top: 6px;
+    border: 2px solid #f0dbe4; border-radius: 10px; padding: 7px 9px;
+    background: #fffafd; color: #33313d; outline: none;
+  }
   input[type="color"] { width: 56px; height: 36px; border: none; background: none; margin-top: 4px; cursor: pointer; }
   .val { color: #c14d7d; font-weight: 700; }
   .preview { text-align: center; margin-top: 22px; }
@@ -77,8 +84,11 @@
 
     <div class="controls">
       <label>フィラー（まわりの余白）: <span class="val" id="marginVal">4</span>
-        <input type="range" id="margin" min="0" max="16" step="1" value="4">
-        <span>QRのまわりの白い余白の幅（マス目単位）。標準は4。少なすぎると読み取りにくくなります。</span>
+        <span class="row">
+          <input type="range" id="margin" min="0" max="32" step="1" value="4">
+          <input type="number" id="marginNum" min="0" max="256" step="1" value="4">
+        </span>
+        <span>QRのまわりの白い余白の幅（マス目単位）。数字で直接入力もできます。標準は4。少なすぎると読み取りにくくなります。</span>
       </label>
 
       <label>誤り訂正レベル
@@ -91,6 +101,14 @@
         <span>高いほど汚れやロゴに強くなります。ロゴを入れると自動でHになります。</span>
       </label>
 
+      <label>QRのバージョン（マス目の細かさ）: <span class="val" id="verVal">自動</span>
+        <span class="row">
+          <input type="range" id="ver" min="0" max="40" step="1" value="0">
+          <input type="number" id="verNum" min="0" max="40" step="1" value="0">
+        </span>
+        <span>0で自動（内容に合った最小サイズ）。上げるほどマス目が細かくなってデータ総量が増え、ロゴや画像で隠せる絶対量も増えます。そのぶん読み取りには大きく表示・印刷が必要で、内容が収まらない場合はエラーになります。</span>
+      </label>
+
       <label>ドットの形
         <select id="style">
           <option value="square" selected>四角</option>
@@ -99,16 +117,37 @@
         </select>
       </label>
 
-      <label>出力サイズ
-        <select id="outSize">
-          <option value="512">512 × 512</option>
-          <option value="1024" selected>1024 × 1024</option>
-          <option value="2048">2048 × 2048</option>
-        </select>
+      <label>出力サイズ（px）: <span class="val" id="sizeVal">1024 × 1024</span>
+        <span class="row">
+          <input type="range" id="outSizeRange" min="128" max="4096" step="64" value="1024">
+          <input type="number" id="outSize" min="64" max="16384" step="1" value="1024">
+        </span>
+        <span>PNG保存時の1辺のピクセル数。数字で直接入力もできます（64〜16384）。大きすぎるとスマホでは保存に失敗することがあります。</span>
       </label>
 
       <label>QRの色
         <input type="color" id="fg" value="#222222">
+      </label>
+
+      <label>ドットの色の付け方
+        <select id="colorMode">
+          <option value="single" selected>単色</option>
+          <option value="gradient">グラデーション</option>
+          <option value="image">背景画像の色を写す（アート）</option>
+        </select>
+        <span>「背景画像の色を写す」は、ドットを画像の色で描くQRアート用。背景画像を選んでから使ってね。</span>
+      </label>
+
+      <label>グラデーションの相手色
+        <input type="color" id="fg2" value="#e2608f">
+      </label>
+
+      <label>目（隅の四角）の形
+        <select id="eyeStyle">
+          <option value="square" selected>四角</option>
+          <option value="round">丸角</option>
+          <option value="circle">丸</option>
+        </select>
       </label>
 
       <label>背景の色
@@ -121,7 +160,8 @@
       </label>
 
       <label>ロゴの大きさ: <span class="val" id="logoSizeVal">22%</span>
-        <input type="range" id="logoSize" min="10" max="30" step="1" value="22">
+        <input type="range" id="logoSize" min="10" max="40" step="1" value="22">
+        <span>30%を超えると読み取れないリスクが上がります。バージョンも上げると少し余裕が出ます。</span>
       </label>
 
       <label>背景にする画像（画像QR用）
@@ -2520,13 +2560,14 @@ var qrcode = function() {
   function draw() {
     const text = $('text').value;
     const ec = $('ec').value;
-    const margin = parseInt($('margin').value, 10);
+    const margin = Math.min(256, Math.max(0, parseInt($('marginNum').value, 10) || 0));
     const style = $('style').value;
-    const size = parseInt($('outSize').value, 10);
+    const size = Math.min(16384, Math.max(64, parseInt($('outSize').value, 10) || 1024));
     const fg = $('fg').value;
     const bg = $('bg').value;
     const alpha = parseInt($('alpha').value, 10) / 100;
     $('marginVal').textContent = margin;
+    $('sizeVal').textContent = size + ' × ' + size;
     $('logoSizeVal').textContent = $('logoSize').value + '%';
     $('alphaVal').textContent = $('alpha').value + '%';
     $('error').textContent = '';
@@ -2542,13 +2583,15 @@ var qrcode = function() {
       return;
     }
 
+    const version = Math.min(40, Math.max(0, parseInt($('verNum').value, 10) || 0));
+    $('verVal').textContent = version === 0 ? '自動' : version;
     let qr;
     try {
-      qr = qrcode(0, ec);
+      qr = qrcode(version, ec);
       qr.addData(text, 'Byte');
       qr.make();
     } catch (e) {
-      $('error').textContent = '内容が長すぎてQRに収まりませんでした。短くするか、訂正レベルを下げてみてね。';
+      $('error').textContent = '内容がQRに収まりませんでした。バージョンを上げる（または自動にする）か、内容を短くするか、訂正レベルを下げてみてね。';
       $('download').disabled = true;
       return;
     }
@@ -2557,6 +2600,7 @@ var qrcode = function() {
     const n = qr.getModuleCount();
     const total = n + margin * 2;
     const cell = size / total;
+    $('marginVal').textContent = margin + '（≒' + Math.round(cell * margin) + 'px）';
 
     // background
     ctx.globalAlpha = 1;
@@ -2569,12 +2613,40 @@ var qrcode = function() {
     }
 
     // modules
+    const colorMode = $('colorMode').value;
+    const eyeStyle = $('eyeStyle').value;
+    let grad = null;
+    if (colorMode === 'gradient') {
+      grad = ctx.createLinearGradient(margin * cell, margin * cell, (margin + n) * cell, (margin + n) * cell);
+      grad.addColorStop(0, fg);
+      grad.addColorStop(1, $('fg2').value);
+    }
+    let samples = null;
+    if (colorMode === 'image' && bgImg) {
+      const off = document.createElement('canvas');
+      off.width = n; off.height = n;
+      const octx = off.getContext('2d');
+      const sc = Math.max(n / bgImg.width, n / bgImg.height);
+      octx.drawImage(bgImg, (n - bgImg.width * sc) / 2, (n - bgImg.height * sc) / 2, bgImg.width * sc, bgImg.height * sc);
+      const data = octx.getImageData(0, 0, n, n).data;
+      samples = [];
+      for (let r = 0; r < n; r++) {
+        samples.push([]);
+        for (let c = 0; c < n; c++) {
+          const i = (r * n + c) * 4;
+          samples[r].push('rgb(' + Math.round(data[i] * 0.45) + ',' + Math.round(data[i + 1] * 0.45) + ',' + Math.round(data[i + 2] * 0.45) + ')');
+        }
+      }
+    }
+    const inFinder7 = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
     ctx.fillStyle = fg;
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         if (!qr.isDark(r, c)) continue;
+        if (inFinder7(r, c)) continue;
         const x = (c + margin) * cell, y = (r + margin) * cell;
-        ctx.globalAlpha = (bgImg && !isFinder(r, c, n)) ? alpha : 1;
+        ctx.globalAlpha = (bgImg && !isFinder(r, c, n) && !samples) ? alpha : 1;
+        ctx.fillStyle = samples ? samples[r][c] : (grad || fg);
         if (style === 'circle') {
           ctx.beginPath();
           ctx.arc(x + cell / 2, y + cell / 2, cell * 0.42, 0, Math.PI * 2);
@@ -2589,6 +2661,28 @@ var qrcode = function() {
       }
     }
     ctx.globalAlpha = 1;
+
+    // finder patterns (eyes)
+    function eyeShape(x, y, s, radiusRatio) {
+      ctx.beginPath();
+      if (eyeStyle === 'circle') ctx.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2);
+      else if (eyeStyle === 'round' && ctx.roundRect) ctx.roundRect(x, y, s, s, s * radiusRatio);
+      else ctx.rect(x, y, s, s);
+      ctx.fill();
+    }
+    function drawEye(mc, mr) {
+      const x = (mc + margin) * cell, y = (mr + margin) * cell;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = fg;
+      eyeShape(x, y, cell * 7, 0.28);
+      ctx.fillStyle = bg;
+      eyeShape(x + cell, y + cell, cell * 5, 0.24);
+      ctx.fillStyle = fg;
+      eyeShape(x + cell * 2, y + cell * 2, cell * 3, 0.2);
+    }
+    drawEye(0, 0);
+    drawEye(n - 7, 0);
+    drawEye(0, n - 7);
 
     // logo
     if (logoImg) {
@@ -2613,10 +2707,20 @@ var qrcode = function() {
     }
   }
 
-  ['text', 'ec', 'margin', 'style', 'outSize', 'fg', 'bg', 'logoSize', 'alpha'].forEach(id => {
+  ['text', 'ec', 'style', 'fg', 'fg2', 'bg', 'logoSize', 'alpha', 'colorMode', 'eyeStyle'].forEach(id => {
     $(id).addEventListener('input', draw);
     $(id).addEventListener('change', draw);
   });
+
+  function syncPair(rangeId, numId) {
+    const range = $(rangeId), num = $(numId);
+    range.addEventListener('input', () => { num.value = range.value; draw(); });
+    num.addEventListener('input', () => { range.value = num.value; draw(); });
+    num.addEventListener('change', () => { range.value = num.value; draw(); });
+  }
+  syncPair('margin', 'marginNum');
+  syncPair('outSizeRange', 'outSize');
+  syncPair('ver', 'verNum');
 
   $('download').addEventListener('click', () => {
     canvas.toBlob(blob => {
